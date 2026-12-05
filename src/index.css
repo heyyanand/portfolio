@@ -1,4 +1,3 @@
-@import url('https://api.fontshare.com/v2/css?f[]=satoshi@variable&display=swap');
 @import "tailwindcss";
 
 html,
@@ -6,8 +5,19 @@ body {
   margin: 0;
   padding: 0;
   background: #ECECE8;
-  overflow-x: hidden;
   font-family: "Satoshi Variable", "Satoshi", sans-serif;
+}
+
+/* overflow-x: hidden on both html AND body turns body into its own scroll
+   container, which can interfere with window scrolling. Keep the clip on the
+   viewport (html) and use `clip` on body, which clips without creating a
+   scroll container. Horizontal clipping behaves exactly as before. */
+html {
+  overflow-x: hidden;
+}
+
+body {
+  overflow-x: clip;
 }
 
 * {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 function ReelSection() {
   const sectionRef = useRef(null);
@@ -9,6 +9,61 @@ function ReelSection() {
   const lastX = useRef(null);
   const activeRef = useRef(false);
   const frameRef = useRef(null);
+
+  // The strip is two identical halves of `copies` identical items, so the
+  // loop (translate by one half, then reset) is seamless for any count that
+  // makes one half at least as wide as the viewport. The original always
+  // rendered 8 + 8 (~20,000px wide promoted layer); we render only as many as
+  // the screen needs. Starts at the original 8 and is trimmed before first
+  // paint, so there is never a visible change.
+  const [copies, setCopies] = useState(8);
+  const firstItemRef = useRef(null);
+  const halfWidthRef = useRef(0);
+
+  const updateHalfWidth = () => {
+    if (reelRef.current) halfWidthRef.current = reelRef.current.scrollWidth / 2;
+  };
+
+  // growOnly = false only for the very first measurement (before paint),
+  // when it may trim the initial 8. Later calls (resize / font swap) can only
+  // grow the strip, so the current scroll position can never fall outside it.
+  const fit = (growOnly) => {
+    const first = firstItemRef.current;
+    if (!first) return;
+    const itemWidth = first.getBoundingClientRect().width;
+    if (itemWidth > 0) {
+      const needed = Math.max(2, Math.ceil(window.innerWidth / itemWidth) + 2);
+      setCopies((c) => (growOnly ? Math.max(c, needed) : needed));
+    }
+    updateHalfWidth();
+  };
+
+  useLayoutEffect(() => {
+    fit(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useLayoutEffect(() => {
+    updateHalfWidth();
+  }, [copies]);
+
+  useEffect(() => {
+    const onResize = () => fit(true);
+    window.addEventListener("resize", onResize);
+
+    // Web-font swap changes the item width after load.
+    let ro;
+    if (typeof ResizeObserver !== "undefined" && firstItemRef.current) {
+      ro = new ResizeObserver(() => fit(true));
+      ro.observe(firstItemRef.current);
+    }
+
+    return () => {
+      window.removeEventListener("resize", onResize);
+      if (ro) ro.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia(
@@ -24,10 +79,9 @@ function ReelSection() {
       pos.current -= 1.5 + velocity.current;
       velocity.current *= 0.94;
 
-      const reelWidth =
-        reelRef.current?.scrollWidth
-          ? reelRef.current.scrollWidth / 2
-          : 1920;
+      // Cached (see updateHalfWidth) — reading scrollWidth here forced a
+      // synchronous layout every frame.
+      const reelWidth = halfWidthRef.current || 1920;
 
       if (pos.current <= -reelWidth) {
         pos.current = 0;
@@ -115,31 +169,21 @@ function ReelSection() {
         ref={reelRef}
         className="relative z-10 flex whitespace-nowrap"
       >
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div
-            key={i}
-            className="shrink-0 text-white text-[42px] font-[400] leading-none tracking-normal px-16"
-          >
-            <div className="flex items-center gap-x-32">
-              <span>✦ INNOVATION</span>
-              <span>✦ TRUST</span>
-              <span>✦ COLLABORATION</span>
+        {[0, 1].flatMap((half) =>
+          Array.from({ length: copies }).map((_, i) => (
+            <div
+              key={`${half}-${i}`}
+              ref={half === 0 && i === 0 ? firstItemRef : null}
+              className="shrink-0 text-white text-[42px] font-[400] leading-none tracking-normal px-16"
+            >
+              <div className="flex items-center gap-x-32">
+                <span>✦ INNOVATION</span>
+                <span>✦ TRUST</span>
+                <span>✦ COLLABORATION</span>
+              </div>
             </div>
-          </div>
-        ))}
-
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div
-            key={`dup-${i}`}
-            className="shrink-0 text-white text-[42px] font-[400] leading-none tracking-normal px-16"
-          >
-            <div className="flex items-center gap-x-32">
-              <span>✦ INNOVATION</span>
-              <span>✦ TRUST</span>
-              <span>✦ COLLABORATION</span>
-            </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </section>
   );

@@ -99,16 +99,31 @@ function ContactMe() {
   }, []);
 
   // Infinite marquee, GSAP-driven, seamless via a doubled track.
+  // Paused while the section is off-screen so it doesn't burn frames
+  // (and keep a huge layer animating) when nobody can see it.
   useEffect(() => {
+    let tween;
     const ctx = gsap.context(() => {
-      gsap.to(marqueeRef.current, {
+      tween = gsap.to(marqueeRef.current, {
         xPercent: -50,
         duration: 18,
         ease: "linear",
         repeat: -1,
       });
     }, sectionRef);
-    return () => ctx.revert();
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (tween) tween.paused(!entry.isIntersecting);
+      },
+      { rootMargin: "200px 0px 200px 0px" }
+    );
+    if (sectionRef.current) observer.observe(sectionRef.current);
+
+    return () => {
+      observer.disconnect();
+      ctx.revert();
+    };
   }, []);
 
   const handleChange = (e) => {

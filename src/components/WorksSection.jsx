@@ -5,9 +5,15 @@ import { projects } from "../data/projects";
 function WorksSection() {
   const [activeId, setActiveId] = useState(null);
   const [currentImage, setCurrentImage] = useState(null);
+  // Keyed by project (not by image URL) so the blur-in still replays when
+  // switching between projects even if two projects share the same image file.
+  const [currentKey, setCurrentKey] = useState(null);
   const [isTouch, setIsTouch] = useState(false);
 
   const sectionRef = useRef(null);
+  const pendingMove = useRef(null);
+  const moveFrame = useRef(null);
+  const preloaded = useRef([]);
 
   // Desktop mouse-follow preview (unchanged)
   const x = useMotionValue(0);
@@ -49,21 +55,64 @@ function WorksSection() {
     return () => observer.disconnect();
   }, [opacity, scale, mOpacity, mScale]);
 
+  // Fetch + decode the (large) preview images shortly before the list scrolls
+  // into view, so the first hover doesn't stall on download/decode.
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        [...new Set(projects.map((p) => p.image))].forEach((src) => {
+          const img = new Image();
+          img.src = src;
+          if (img.decode) img.decode().catch(() => {});
+          preloaded.current.push(img); // keep a reference so it isn't collected
+        });
+      },
+      { rootMargin: "600px 0px 600px 0px" }
+    );
+    observer.observe(el);
+
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (moveFrame.current !== null) cancelAnimationFrame(moveFrame.current);
+    },
+    []
+  );
+
   // Desktop-only mouse-follow — exact same springs as before
+  // Mouse events can arrive faster than the display refreshes (120Hz+ mice).
+  // Coalesce them so the springs are retargeted at most once per frame, with
+  // the latest cursor position. Same motion, far less animation churn.
   const handleMouseMove = useCallback(
     (e) => {
       if (isTouch) return;
 
-      animate(x, e.clientX - 60, {
-        type: "spring",
-        stiffness: 80,
-        damping: 20,
-      });
+      pendingMove.current = { x: e.clientX, y: e.clientY };
+      if (moveFrame.current !== null) return;
 
-      animate(y, e.clientY - 40, {
-        type: "spring",
-        stiffness: 80,
-        damping: 20,
+      moveFrame.current = requestAnimationFrame(() => {
+        moveFrame.current = null;
+        const p = pendingMove.current;
+        if (!p) return;
+
+        animate(x, p.x - 60, {
+          type: "spring",
+          stiffness: 80,
+          damping: 20,
+        });
+
+        animate(y, p.y - 40, {
+          type: "spring",
+          stiffness: 80,
+          damping: 20,
+        });
       });
     },
     [isTouch, x, y]
@@ -72,6 +121,7 @@ function WorksSection() {
   const handleEnter = (project) => {
     setActiveId(project.id);
     setCurrentImage(project.image);
+    setCurrentKey(project.id);
 
     animate(opacity, 1, { duration: 0.3 });
     animate(scale, 1, {
@@ -103,6 +153,7 @@ function WorksSection() {
 
     setActiveId(project.id);
     setCurrentImage(project.image);
+    setCurrentKey(project.id);
 
     // Same entrance feel as desktop: fade + spring scale
     animate(mOpacity, 1, { duration: 0.3 });
@@ -186,7 +237,7 @@ function WorksSection() {
       >
         {currentImage && (
           <motion.img
-            key={currentImage}
+            key={currentKey}
             src={currentImage}
             alt=""
             className="absolute inset-0 w-full h-full object-contain bg-white"
@@ -216,7 +267,7 @@ function WorksSection() {
         {activeId && currentImage && (
           <div className="relative w-full max-w-[420px] h-[260px] overflow-hidden border-[4px] border-black bg-white shadow-xl">
             <motion.img
-              key={currentImage}
+              key={currentKey}
               src={currentImage}
               alt=""
               className="absolute inset-0 w-full h-full object-contain bg-white"

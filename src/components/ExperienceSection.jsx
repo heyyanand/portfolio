@@ -292,7 +292,6 @@ function ExperienceSection() {
           mt-16 sm:mt-20 md:mt-24
           mb-[-420px] sm:mb-[-560px] md:mb-[-850px]
           bg-[#111111]
-          backdrop-blur-xl
           rounded-t-[28px] md:rounded-t-[36px] rounded-b-[40px] md:rounded-b-[60px]
           border-t border-white/15
           shadow-[0_110px_250px_rgba(0,0,0,0.9)]
@@ -330,6 +329,10 @@ function ExperienceSection() {
             <img
               src={anandImage}
               alt="Anand Kumar"
+              width={1218}
+              height={1454}
+              loading="lazy"
+              decoding="async"
               className="w-full h-[280px] sm:h-[360px] md:h-[520px] object-cover"
             />
           </motion.div>

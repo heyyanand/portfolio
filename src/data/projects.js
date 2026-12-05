@@ -1,15 +1,19 @@
+// NOTE: several preview images were byte-identical copies, so projects now
+// point at a single shared file (ctc.png / customer.png). The browser then
+// downloads and decodes each distinct image once instead of once per project.
+// When you have unique screenshots, point each project at its own file again.
 export const projects = [
   {
     id: 1,
     title: "Transcare",
     tech: ["FASTAPI", "POSTGRESQL", "REACTJS", "NEXTJS", "TAILWIND CSS"],
-    image: "/images/transcare.png"
+    image: "/images/ctc.png"
   },
   {
     id: 2,
     title: "ThriveAgro",
     tech: ["NEXTJS", "TAILWIND CSS", "TYPESCRIPT", "JAVASCRIPT"],
-    image: "/images/driveagro.png"
+    image: "/images/customer.png"
   },
   {
     id: 3,
@@ -27,6 +31,6 @@ export const projects = [
     id: 5,
     title: "LuckyStake",
     tech: ["NEXTJS", "NODEJS", "RUST (SOROBAN)", "STELLAR", "FASTAPI"],
-    image: "/images/luckystake.png"
+    image: "/images/customer.png"
   }
 ]
